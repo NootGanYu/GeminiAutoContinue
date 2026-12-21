@@ -24,8 +24,8 @@ Gemini 桌面端的任务 / 智能体模式在执行需要网络访问的命令�
 
 ### 方式一：下载预编译应用
 
-1. 从最新 GitHub Release 下载 `GeminiAutoContinue-macOS.zip`。
-2. 解压后双击 `GeminiAutoContinue.app`。
+1. 从最新 GitHub Release 下载 `GeminiAutoContinue-macOS.dmg`。
+2. 双击打开 DMG，把 `GeminiAutoContinue.app` 拖到「应用程序」文件夹（也可直接双击运行）。
 3. 首次启动时授予 **辅助功能** 权限：
    **系统设置 → 隐私与安全性 → 辅助功能 → 勾选 `GeminiAutoContinue`（Gemini 自动确认）**。
 4. 窗口变为绿色并显示「权限已授权 / 监听中」即成功。
@@ -39,6 +39,9 @@ Gemini 桌面端的任务 / 智能体模式在执行需要网络访问的命令�
 ```bash
 # 构建 GUI 应用 -> build/GeminiAutoContinue.app
 ./scripts/build-app.sh
+
+# 构建 DMG 安装包 -> build/GeminiAutoContinue-macOS.dmg
+./scripts/build-dmg.sh
 
 # 构建 CLI -> build/gemini-auto-continue
 ./scripts/build-cli.sh
@@ -88,6 +91,7 @@ Sources/GUI/make_icon.py                  图标生成脚本（PIL + numpy）
 Resources/AppIcon.icns                    应用图标
 Resources/icon_1024.png                   图标预览
 scripts/build-app.sh                      构建通用 .app
+scripts/build-dmg.sh                      构建可拖拽安装的 DMG
 scripts/build-cli.sh                      构建通用 CLI
 ```
 
