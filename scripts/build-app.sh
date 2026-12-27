@@ -18,11 +18,11 @@ rm -rf "$APP"
 mkdir -p "$TMP_APP/Contents/MacOS" "$TMP_APP/Contents/Resources"
 
 swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macos13.0 \
-  "$SRC/GeminiAutoContinueApp.swift" -o "$TMP_ARM" \
+  "$ROOT"/Sources/Mac/*.swift "$SRC/GeminiAutoContinueApp.swift" -o "$TMP_ARM" \
   -framework SwiftUI -framework AppKit -framework ApplicationServices -framework Combine
 
 swiftc -O -swift-version 5 -parse-as-library -target x86_64-apple-macos13.0 \
-  "$SRC/GeminiAutoContinueApp.swift" -o "$TMP_X86" \
+  "$ROOT"/Sources/Mac/*.swift "$SRC/GeminiAutoContinueApp.swift" -o "$TMP_X86" \
   -framework SwiftUI -framework AppKit -framework ApplicationServices -framework Combine
 
 lipo -create "$TMP_ARM" "$TMP_X86" -output "$TMP_APP/Contents/MacOS/GeminiAutoContinue"

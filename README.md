@@ -14,11 +14,12 @@ Gemini 桌面端的任务 / 智能体模式在执行需要网络访问的命令�
   - 红 / 绿状态标记（macOS 红色 = 需要辅助功能权限，绿色 = 已授权；Windows 绿色 = 监听中，红色 = 已停用）
   - 实时运行日志面板
   - 「开始 / 停止监听」按钮（macOS 另有「请求辅助功能权限」「打开系统设置」；Windows 另有「以管理员身份重启」「打开日志文件夹」）
+- **macOS 多会话监听**默认开启。先处理当前会话，再逐个打开边栏里标有橙旗的「需要注意」或「Needs attention」会话，核对窗口标题后点击确认卡片，处理完毕后停留在最后一个会话。可在 GUI 取消勾选自动切换，或在 CLI 使用 `--current-only`。
 - **CLI**（`gemini-auto-continue` / `gemini-auto-continue.exe`），支持 `--dry-run`、`--key`、`--once`、`--dump`、`--interval`、`--log`（Windows 另有 `--process`）
 - macOS：通用二进制（Apple Silicon + Intel），支持 macOS 13+；Windows：单个 exe，支持 Windows 10 / 11（依赖系统自带的 .NET Framework 4.x，无需额外安装）
 - 中英文肯定按钮都能识别：`允许` / `继续` / `确认` / `同意` / `确定` / `批准` / `授权` / `打开系统设置` / `重启并继续` / `重试` 等，以及 `Allow` / `Continue` / `Confirm` / `Yes` / `OK` / `Approve` / `Grant` 等
-- 只处理同时带有「肯定按钮 + 拒绝 / 停止 / 取消按钮」的确认卡片，不会误点普通按钮
-- 按钮无法直接按下时回退为发送确认快捷键（macOS `⌘↩`，Windows `Ctrl+Enter`）
+- 只处理同时带有「肯定按钮 + 拒绝 / 停止 / 取消按钮」的确认卡片。侧栏橙旗只用于定位会话
+- macOS 自动切换会话后只匹配明确的确认按钮，跳过「移除」「删除」等普通操作，默认不发送快捷键。当前会话按钮按下失败时，只有卡片提示确认快捷键且该窗口在前台才尝试 `⌘↩`。Windows 保留 `Ctrl+Enter` 回退
 
 ## 安装
 
@@ -47,6 +48,9 @@ Gemini 桌面端的任务 / 智能体模式在执行需要网络访问的命令�
 
 # 构建 CLI -> build/gemini-auto-continue
 ./scripts/build-cli.sh
+
+# 运行 macOS 会话回归测试（模拟辅助功能树，无需权限）
+./scripts/test-macos.sh
 ```
 
 #### 方式三：只用 CLI
@@ -58,9 +62,10 @@ Gemini 桌面端的任务 / 智能体模式在执行需要网络访问的命令�
 按 `Ctrl+C` 停止。CLI 参数：
 
 ```
---dry-run            只检测并记录，不自动确认
---key                直接用 ⌘↩ 快捷键（默认优先点击“允许/继续”按钮）
---once               自动确认一次后退出
+--dry-run            只检测并记录，不切换会话或确认
+--current-only       只监听当前会话
+--key                使用 ⌘↩（仅当前台窗口为 Gemini 时）
+--once               确认一次后退出，搭配 --dry-run 时只检查一轮
 --interval <秒>      轮询间隔，默认 0.4
 --dump               打印 Gemini 当前辅助功能树后退出
 --prompt-permission  启动时请求辅助功能权限
@@ -87,7 +92,7 @@ Gemini 桌面端的任务 / 智能体模式在执行需要网络访问的命令�
 ./scripts/test-windows.sh
 ```
 
-Windows CLI 参数（与 macOS 相同，另有 `--process`）：
+Windows CLI 参数如下，Windows 版只监听已显示的确认卡片。
 
 ```
 --dry-run            只检测并记录，不自动确认
@@ -102,7 +107,9 @@ Windows CLI 参数（与 macOS 相同，另有 `--process`）：
 ## 使用
 
 1. 保持 `GeminiAutoContinue.app`（macOS）或 `GeminiAutoContinue.exe`（Windows）在后台运行（窗口会显示状态和日志）。
-2. 正常使用 Gemini 桌面端。出现确认卡片时，工具会在约 0.4 秒内自动按下肯定按钮并记录日志。
+2. 正常使用 Gemini 桌面端。工具默认每 0.4 秒检查一次，实际响应时间还取决于会话长度和页面加载速度。macOS 版会在日志中记录切换和确认结果。
+3. macOS 多会话模式下，请保持 Gemini 边栏展开、当前会话和目标会话能在边栏中找到。有多个橙旗时，会从刚处理完的会话直接切到下一个。名称重复、窗口标题无法匹配、正在输入或刚操作过 Gemini 时会跳过切换。中途手动切走时工具会放弃本次操作。
+4. 如果橙旗表示需要人工输入，工具会等待约 4 秒，然后暂缓重试并检查其他待办。它不会代写回复或发送「继续」消息。
 
 ## 权限说明
 
@@ -122,6 +129,9 @@ Windows CLI 参数（与 macOS 相同，另有 `--process`）：
 ## 项目结构
 
 ```
+Sources/Mac/Accessibility.swift           macOS 辅助功能树与确认卡片匹配
+Sources/Mac/SessionMonitor.swift          macOS 会话识别与切换
+Sources/Mac/GeminiMonitor.swift           macOS GUI 和 CLI 共用的监听与操作逻辑
 Sources/main.swift                        macOS CLI 实现
 Sources/GUI/GeminiAutoContinueApp.swift   macOS SwiftUI 应用实现
 Sources/GUI/Info.plist                    macOS 应用包元数据
@@ -137,6 +147,7 @@ scripts/build-app.sh                      构建 macOS 通用 .app
 scripts/build-dmg.sh                      构建 macOS 可拖拽安装的 DMG
 scripts/build-cli.sh                      构建 macOS 通用 CLI
 scripts/build-windows.sh                  构建 Windows GUI 与 CLI（csc.exe）
+scripts/test-macos.sh                     运行 macOS 多会话回归测试
 scripts/test-windows.sh                   运行 Windows UI Automation 自测
 ```
 
