@@ -55,6 +55,19 @@ final class Node {
                   enabled: (axAttr(el, kAXEnabledAttribute as String) as? NSNumber)?.boolValue ?? true)
     }
 
+    // ARC would otherwise release a deep chain recursively via Array.deinit.
+    // Leave subtrees held by a different owner (e.g. a live Match) intact.
+    deinit {
+        guard !children.isEmpty else { return }
+        var pending = children
+        children = []
+        while var child = pending.popLast() {
+            guard isKnownUniquelyReferenced(&child), !child.children.isEmpty else { continue }
+            pending.append(contentsOf: child.children)
+            child.children = []
+        }
+    }
+
     var combined: String {
         return [title, desc, value, help].filter { !$0.isEmpty }.joined(separator: " ")
     }
@@ -221,14 +234,14 @@ func snapshot(for pid: pid_t) -> [Node] {
         rootEls.append(contentsOf: axChildren(appEl))
     }
 
+    // AX elements can appear in separate branches. Reject cycles only on the active path.
+    let limit = 6000
     var roots: [Node] = []
-    var queue: [(AXUIElement, Node?)] = rootEls.map { ($0, nil) }
+    var queue: [(AXUIElement, Node?)] = rootEls.prefix(limit).map { ($0, nil) }
     var index = 0
-    var budget = 6000
-    while index < queue.count && budget > 0 {
+    while index < queue.count {
         let (el, parent) = queue[index]
         index += 1
-        budget -= 1
         let node = Node(el: el)
         node.parent = parent
         if let p = parent {
@@ -236,10 +249,15 @@ func snapshot(for pid: pid_t) -> [Node] {
         } else {
             roots.append(node)
         }
-        if !pruneRoles.contains(node.role) {
-            for child in axChildren(el) {
-                queue.append((child, node))
+        guard queue.count < limit, !pruneRoles.contains(node.role) else { continue }
+        childLoop: for child in axChildren(el) {
+            var ancestor: Node? = node
+            while let current = ancestor {
+                if CFEqual(current.el, child) { continue childLoop }
+                ancestor = current.parent
             }
+            queue.append((child, node))
+            if queue.count == limit { break }
         }
     }
     return roots
